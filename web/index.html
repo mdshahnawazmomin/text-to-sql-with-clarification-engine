@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17372f">
+  <title>Text-to-SQL Workbench</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d2925;
+      --muted: #74817b;
+      --line: #dfe6e1;
+      --paper: #f5f7f4;
+      --white: #ffffff;
+      --forest: #17372f;
+      --forest-2: #244b3e;
+      --lime: #d8f56a;
+      --mint: #e6f4eb;
+      --coral: #c65e48;
+      --amber: #f2c56b;
+      --mono: "DM Mono", Consolas, monospace;
+      --sans: "Manrope", "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); }
+    button, textarea { font: inherit; }
+    button { cursor: pointer; }
+    .topbar { min-height: 66px; padding: 0 34px; display: flex; align-items: center; justify-content: space-between; gap: 20px; color: white; background: var(--forest); }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 800; }
+    .brand-mark { width: 30px; height: 30px; display: grid; place-items: center; color: var(--forest); background: var(--lime); border-radius: 7px; font: 700 12px var(--mono); }
+    .topbar-right, .connection-status { display: flex; align-items: center; gap: 18px; }
+    .connection-status { gap: 9px; color: #d8e4de; font: 11px var(--mono); }
+    .status-lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 3px #ffffff18; }
+    .status-lamp.online { background: var(--lime); }
+    .docs-link { padding: 8px 11px; color: #f5f7f4; border: 1px solid #ffffff3b; border-radius: 5px; text-decoration: none; font-size: 12px; font-weight: 700; }
+    .docs-link:hover { background: #ffffff12; }
+    .shell { max-width: 1440px; margin: 0 auto; padding: 32px 34px 46px; }
+    .page-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 23px; gap: 16px; }
+    .eyebrow, .section-label, .field-label { color: var(--muted); font: 10px var(--mono); letter-spacing: 1px; text-transform: uppercase; }
+    h1 { margin: 7px 0 0; font-size: 27px; letter-spacing: 0; line-height: 1.15; }
+    .heading-meta { color: var(--muted); font: 11px var(--mono); }
+    .workspace { display: grid; grid-template-columns: minmax(230px, 285px) minmax(0, 1fr); gap: 18px; align-items: start; }
+    .panel { background: var(--white); border: 1px solid var(--line); border-radius: 8px; }
+    .schema-panel { overflow: hidden; }
+    .panel-heading { display: flex; align-items: center; justify-content: space-between; min-height: 54px; padding: 0 17px; border-bottom: 1px solid var(--line); }
+    .schema-count { color: var(--muted); font: 10px var(--mono); }
+    .text-button { padding: 5px 0; color: var(--forest-2); background: none; border: 0; font-size: 11px; font-weight: 800; }
+    .text-button:hover { color: var(--coral); }
+    .schema-list { padding: 7px 10px 12px; }
+    .schema-empty { padding: 15px 9px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .table-item { border-bottom: 1px solid #edf1ed; }
+    .table-item:last-child { border-bottom: 0; }
+    .table-item summary { display: flex; align-items: center; justify-content: space-between; padding: 12px 8px; cursor: pointer; font-size: 12px; font-weight: 800; list-style: none; }
+    .table-item summary::-webkit-details-marker { display: none; }
+    .table-item summary::after { content: "+"; color: var(--muted); font: 14px var(--mono); }
+    .table-item[open] summary::after { content: "-"; }
+    .column-list { padding: 0 8px 12px; display: grid; gap: 8px; }
+    .column { display: flex; justify-content: space-between; gap: 8px; color: #4b5852; font: 10px var(--mono); }
+    .column-type { color: #98a29c; text-align: right; }
+    .main-column { min-width: 0; display: grid; gap: 16px; }
+    .composer { padding: 20px; }
+    .composer-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .hint { color: #9aa49f; font: 10px var(--mono); }
+    .query-input { width: 100%; min-height: 118px; resize: vertical; padding: 14px 15px; border: 1px solid var(--line); border-radius: 6px; outline: none; color: var(--ink); background: #fbfcfa; font-size: 14px; line-height: 1.6; }
+    .query-input:focus { border-color: #6d8b7c; box-shadow: 0 0 0 3px #dcebe1; }
+    .query-input::placeholder { color: #9ba7a0; }
+    .suggestion-row { display: grid; gap: 8px; margin-top: 12px; }
+    .suggestion-list { display: flex; flex-wrap: wrap; gap: 6px; }
+    .suggestion-chip { min-height: 28px; padding: 0 9px; color: #41574b; background: #f3f7f2; border: 1px solid #e1e9e1; border-radius: 4px; font-size: 10px; text-align: left; }
+    .suggestion-chip:hover, .suggestion-chip:focus-visible { color: var(--forest); border-color: #8ea99a; background: var(--mint); }
+    .composer-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 13px; }
+    .subtle { color: var(--muted); font-size: 11px; }
+    .action-group { display: flex; gap: 8px; }
+    .button { min-height: 37px; padding: 0 14px; border-radius: 5px; border: 1px solid var(--line); background: var(--white); color: var(--ink); font-size: 11px; font-weight: 800; }
+    .button:hover { border-color: #aab9af; }
+    .button-primary { border-color: var(--forest); color: white; background: var(--forest); }
+    .button-primary:hover { background: var(--forest-2); }
+    .button-primary:disabled { opacity: .55; cursor: wait; }
+    .result-panel { min-height: 310px; overflow: hidden; }
+    .result-heading { min-height: 53px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+    .result-state { color: var(--muted); font: 10px var(--mono); }
+    .result-content { padding: 19px; }
+    .empty-result { min-height: 205px; display: grid; place-items: center; text-align: center; }
+    .empty-mark { width: 42px; height: 42px; margin: 0 auto 13px; display: grid; place-items: center; border-radius: 50%; color: var(--forest); background: var(--mint); font: 15px var(--mono); }
+    .empty-title { margin: 0 0 5px; font-size: 13px; font-weight: 800; }
+    .empty-copy { margin: 0; color: var(--muted); font-size: 11px; }
+    .answer-copy { margin: 0 0 16px; color: #43524a; font-size: 13px; line-height: 1.65; }
+    .clarification { margin-bottom: 15px; padding: 14px 15px; border-left: 3px solid var(--amber); background: #fff8e9; }
+    .clarification .section-label { color: #8d6a25; }
+    .clarification p { margin: 7px 0 0; font-size: 13px; line-height: 1.55; }
+    .result-toolbar { display: flex; justify-content: space-between; align-items: center; margin: 0 0 9px; color: var(--muted); font: 10px var(--mono); }
+    .table-wrap { width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: 5px; }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; white-space: nowrap; }
+    th { padding: 10px 12px; text-align: left; color: #52635a; background: #f2f6f2; font: 10px var(--mono); }
+    td { padding: 10px 12px; border-top: 1px solid #edf1ed; color: #2e3934; }
+    .sql-details { margin-top: 13px; border: 1px solid var(--line); border-radius: 5px; }
+    .sql-details summary { padding: 10px 12px; cursor: pointer; color: var(--forest-2); font: 10px var(--mono); }
+    .sql-details pre { overflow: auto; margin: 0; padding: 12px; border-top: 1px solid var(--line); background: #f7f9f6; color: #34443b; font: 11px/1.6 var(--mono); white-space: pre-wrap; }
+    .error-box { padding: 12px 14px; border: 1px solid #f0ccc3; border-radius: 5px; color: #8d3f32; background: #fff5f2; font-size: 12px; line-height: 1.6; }
+    .footer { margin-top: 16px; display: flex; justify-content: space-between; gap: 12px; color: #89958e; font: 10px var(--mono); }
+    @media (max-width: 760px) {
+      .topbar { padding: 0 17px; }
+      .connection-status { display: none; }
+      .shell { padding: 24px 15px 32px; }
+      .workspace { grid-template-columns: 1fr; }
+      .schema-panel { order: 2; }
+      .page-heading { align-items: start; flex-direction: column; }
+      h1 { font-size: 23px; }
+      .composer { padding: 15px; }
+      .composer-actions { align-items: start; flex-direction: column; }
+      .action-group { width: 100%; }
+      .action-group .button { flex: 1; }
+      .footer { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">SQL</span><span>Text-to-SQL Workbench</span></div>
+    <div class="topbar-right">
+      <div class="connection-status" aria-live="polite">
+        <span class="status-lamp" id="status-lamp"></span>
+        <span id="status-text">Checking services</span>
+      </div>
+      <a class="docs-link" href="/docs">API DOCS</a>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="page-heading">
+      <div><div class="eyebrow">POSTGRESQL / GEMINI</div><h1>Query workspace</h1></div>
+      <div class="heading-meta" id="table-meta">Loading schema</div>
+    </div>
+    <div class="workspace">
+      <aside class="panel schema-panel">
+        <div class="panel-heading">
+          <span class="section-label">Database schema</span>
+          <button class="text-button" id="refresh-schema" type="button">Refresh</button>
+        </div>
+        <div class="schema-list" id="schema-list" aria-live="polite">
+          <div class="schema-empty">Loading tables...</div>
+        </div>
+      </aside>
+      <div class="main-column">
+        <section class="panel composer">
+          <div class="composer-top">
+            <label class="field-label" for="query-input" id="input-label">Natural-language query</label>
+            <span class="hint">READ ONLY</span>
+          </div>
+          <form id="query-form">
+            <textarea class="query-input" id="query-input" minlength="3" maxlength="2000" required placeholder="For example: Show the largest orders by customer"></textarea>
+            <div class="suggestion-row">
+              <span class="field-label">Try a question</span>
+              <div class="suggestion-list" id="suggestion-list" aria-label="Suggested questions"></div>
+            </div>
+            <div class="composer-actions">
+              <span class="subtle" id="composer-status">Results are limited to 100 rows.</span>
+              <div class="action-group">
+                <button class="button" id="new-query" type="button">New query</button>
+                <button class="button button-primary" id="submit-query" type="submit">Run query</button>
+              </div>
+            </div>
+          </form>
+        </section>
+        <section class="panel result-panel" aria-live="polite">
+          <div class="result-heading">
+            <span class="section-label">Response</span>
+            <span class="result-state" id="result-state">READY</span>
+          </div>
+          <div class="result-content" id="result-content">
+            <div class="empty-result">
+              <div><div class="empty-mark">Q</div><p class="empty-title">Ready when you are</p><p class="empty-copy">Submit a question to see its answer and result set.</p></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+    <footer class="footer"><span>POSTGRESQL READ-ONLY EXECUTION</span><span>TEXT-TO-SQL / 01</span></footer>
+  </main>
+  <script>
+    const schemaList = document.getElementById("schema-list");
+    const tableMeta = document.getElementById("table-meta");
+    const statusLamp = document.getElementById("status-lamp");
+    const statusText = document.getElementById("status-text");
+    const queryForm = document.getElementById("query-form");
+    const queryInput = document.getElementById("query-input");
+    const inputLabel = document.getElementById("input-label");
+    const composerStatus = document.getElementById("composer-status");
+    const submitButton = document.getElementById("submit-query");
+    const resultState = document.getElementById("result-state");
+    const resultContent = document.getElementById("result-content");
+    const suggestionList = document.getElementById("suggestion-list");
+    let activeQuestion = "";
+    let clarificationContext = [];
+    let awaitingClarification = false;
+    let conversationTurns = [];
+    let activeQuestionInContext = false;
+    let lastAssistantContext = "";
+    let pendingClarification = "";
+
+    function element(tag, className, value) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (value !== undefined) node.textContent = value;
+      return node;
+    }
+
+    async function refreshHealth() {
+      try {
+        const response = await fetch("/api/health");
+        const data = await response.json();
+        const online = response.ok && data.database === "connected";
+        statusLamp.classList.toggle("online", online);
+        statusText.textContent = online ? "PostgreSQL connected" : `Database ${data.database || "unavailable"}`;
+      } catch (_) {
+        statusLamp.classList.remove("online");
+        statusText.textContent = "API unavailable";
+      }
+    }
+
+    async function refreshSchema() {
+      schemaList.replaceChildren(element("div", "schema-empty", "Loading tables..."));
+      try {
+        const response = await fetch("/api/schema");
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "Unable to load schema");
+        schemaList.replaceChildren();
+        tableMeta.textContent = `${data.tables.length} TABLE${data.tables.length === 1 ? "" : "S"}`;
+        if (!data.tables.length) {
+          schemaList.append(element("div", "schema-empty", "No tables are visible to this database role."));
+          return;
+        }
+        for (const table of data.tables) {
+          const details = element("details", "table-item");
+          const summary = element("summary", "", table.name);
+          const columns = element("div", "column-list");
+          for (const column of table.columns) {
+            const row = element("div", "column");
+            row.append(element("span", "", column.name), element("span", "column-type", column.type));
+            columns.append(row);
+          }
+          details.append(summary, columns);
+          schemaList.append(details);
+        }
+        renderSuggestions(data.tables);
+      } catch (error) {
+        tableMeta.textContent = "SCHEMA UNAVAILABLE";
+        schemaList.replaceChildren(element("div", "schema-empty", error.message));
+      }
+    }
+
+    function renderSuggestions(tables) {
+      const byName = Object.fromEntries(tables.map((table) => [table.name, table]));
+      const suggestions = [];
+      const orders = byName.orders;
+      const customers = byName.customers;
+      const products = byName.products;
+      const items = byName.order_items;
+
+      if (orders) {
+        suggestions.push("How many orders are in each status?");
+        suggestions.push("Show the five most recent orders");
+      }
+      if (customers && orders) suggestions.push("Which five customers spent the most?");
+      if (customers && orders && customers.columns.some((column) => column.name === "region")) {
+        suggestions.push("What is total order value by customer region?");
+      }
+      if (products && items) suggestions.push("Which products sold the most units?");
+      if (products) suggestions.push("List products from highest to lowest price");
+      if (!suggestions.length && tables.length) {
+        const table = tables[0];
+        suggestions.push(`How many ${table.name.replace(/_/g, " ")} are there?`);
+        const dateColumn = table.columns.find((column) => column.name.includes("date") || column.name.includes("created_at"));
+        if (dateColumn) suggestions.push(`Show the five most recent ${table.name.replace(/_/g, " ")}`);
+      }
+
+      suggestionList.replaceChildren();
+      for (const suggestion of [...new Set(suggestions)].slice(0, 5)) {
+        const chip = element("button", "suggestion-chip", suggestion);
+        chip.type = "button";
+        chip.addEventListener("click", () => {
+          queryInput.value = suggestion;
+          queryInput.focus();
+        });
+        suggestionList.append(chip);
+      }
+    }
+
+    function showError(message) {
+      resultContent.replaceChildren(element("div", "error-box", message));
+      resultState.textContent = "REQUEST FAILED";
+    }
+
+    function renderClarification(data) {
+      const panel = element("div", "clarification");
+      panel.append(element("div", "section-label", "NEEDS CLARIFICATION"));
+      panel.append(element("p", "", data.clarification_question || "Please clarify your request."));
+      if (data.explanation) panel.append(element("p", "answer-copy", data.explanation));
+      resultContent.replaceChildren(panel);
+      awaitingClarification = true;
+      pendingClarification = data.clarification_question || "Please clarify your request.";
+      inputLabel.textContent = "Your clarification";
+      queryInput.placeholder = "Add the requested detail";
+      composerStatus.textContent = "Your answer will be sent with the original question.";
+      submitButton.textContent = "Send answer";
+      resultState.textContent = "CLARIFICATION NEEDED";
+      queryInput.focus();
+    }
+
+    function renderResult(data) {
+      resultContent.replaceChildren();
+      if (data.explanation) resultContent.append(element("p", "answer-copy", data.explanation));
+      const toolbar = element("div", "result-toolbar");
+      toolbar.append(element("span", "", `${data.row_count} ROW${data.row_count === 1 ? "" : "S"}`));
+      toolbar.append(element("span", "", "MAX 100"));
+      resultContent.append(toolbar);
+      if (data.columns.length) {
+        const wrap = element("div", "table-wrap");
+        const table = element("table");
+        const head = element("thead");
+        const headerRow = element("tr");
+        for (const column of data.columns) headerRow.append(element("th", "", column));
+        head.append(headerRow);
+        const body = element("tbody");
+        for (const row of data.rows) {
+          const tr = element("tr");
+          for (const column of data.columns) {
+            const value = row[column];
+            tr.append(element("td", "", value === null ? "NULL" : String(value)));
+          }
+          body.append(tr);
+        }
+        table.append(head, body);
+        wrap.append(table);
+        resultContent.append(wrap);
+      } else {
+        resultContent.append(element("div", "schema-empty", "The query returned no columns."));
+      }
+      if (data.sql) {
+        const details = element("details", "sql-details");
+        details.append(element("summary", "", "VIEW GENERATED SQL"));
+        details.append(element("pre", "", data.sql));
+        resultContent.append(details);
+      }
+      resultState.textContent = "COMPLETE";
+      awaitingClarification = false;
+      pendingClarification = "";
+      lastAssistantContext = [data.explanation, data.sql ? `SQL: ${data.sql}` : ""].filter(Boolean).join("\n");
+      inputLabel.textContent = "Natural-language query";
+      queryInput.placeholder = "For example: Show the largest orders by customer";
+      composerStatus.textContent = "Results are limited to 100 rows.";
+      submitButton.textContent = "Run query";
+    }
+
+    queryForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const value = queryInput.value.trim();
+      if (!value) return;
+      let requestQuestion;
+      if (awaitingClarification) {
+        conversationTurns.push(
+          `User: ${activeQuestion}`,
+          `Assistant clarification: ${pendingClarification}`,
+          `User clarification: ${value}`,
+        );
+        activeQuestionInContext = true;
+        clarificationContext.push(`User clarification: ${value}`);
+        requestQuestion = activeQuestion;
+      } else {
+        if (activeQuestion && lastAssistantContext) {
+          if (!activeQuestionInContext) conversationTurns.push(`User: ${activeQuestion}`);
+          conversationTurns.push(`Assistant: ${lastAssistantContext}`);
+        }
+        activeQuestion = value;
+        clarificationContext = [];
+        activeQuestionInContext = false;
+        requestQuestion = activeQuestion;
+        resultContent.replaceChildren();
+      }
+      conversationTurns = conversationTurns.slice(-8);
+      const context = [...conversationTurns, ...clarificationContext].join("\n").slice(-3800);
+      queryInput.value = "";
+      submitButton.disabled = true;
+      submitButton.textContent = "Working...";
+      resultState.textContent = "PROCESSING";
+      const progressMessages = ["Understanding your question...", "Checking the schema...", "Preparing a read-only query..."];
+      let progressIndex = 0;
+      composerStatus.textContent = progressMessages[progressIndex];
+      const progressTimer = window.setInterval(() => {
+        progressIndex = (progressIndex + 1) % progressMessages.length;
+        composerStatus.textContent = progressMessages[progressIndex];
+      }, 1800);
+      try {
+        const response = await fetch("/api/query", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: requestQuestion, context }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "The request could not be completed.");
+        if (data.status === "clarification_needed") renderClarification(data);
+        else renderResult(data);
+      } catch (error) {
+        awaitingClarification = false;
+        showError(error.message);
+      } finally {
+        window.clearInterval(progressTimer);
+        submitButton.disabled = false;
+        if (resultState.textContent === "REQUEST FAILED") {
+          composerStatus.textContent = "Check the error above, then retry or start a new query.";
+        }
+        if (awaitingClarification) submitButton.textContent = "Send answer";
+        else if (submitButton.textContent === "Working...") submitButton.textContent = "Run query";
+      }
+    });
+
+    document.getElementById("new-query").addEventListener("click", () => {
+      activeQuestion = "";
+      clarificationContext = [];
+      awaitingClarification = false;
+      conversationTurns = [];
+      activeQuestionInContext = false;
+      lastAssistantContext = "";
+      pendingClarification = "";
+      queryInput.value = "";
+      inputLabel.textContent = "Natural-language query";
+      queryInput.placeholder = "For example: Show the largest orders by customer";
+      composerStatus.textContent = "Results are limited to 100 rows.";
+      submitButton.textContent = "Run query";
+      resultState.textContent = "READY";
+      resultContent.innerHTML = '<div class="empty-result"><div><div class="empty-mark">Q</div><p class="empty-title">Ready when you are</p><p class="empty-copy">Submit a question to see its answer and result set.</p></div></div>';
+      queryInput.focus();
+    });
+
+    document.getElementById("refresh-schema").addEventListener("click", refreshSchema);
+    refreshHealth();
+    refreshSchema();
+  </script>
+</body>
+</html>
